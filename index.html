@@ -1,0 +1,151 @@
+<!doctype html><html lang="en-IN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Amaira Profit &amp; Expense</title><meta name="theme-color" content="#7C3F62">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#F7F3F6;color:#28232A;font:16px system-ui,sans-serif;padding-bottom:84px}
+header{background:#7C3F62;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-bottom:3px solid #C6A15B;font:600 1.25rem Georgia,serif}
+main{max-width:640px;margin:auto;padding:14px}h2{font:600 1.15rem Georgia,serif;margin:20px 0 10px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px}
+label{display:block;font-size:.85rem;margin-bottom:10px}input{display:block;width:100%;margin-top:4px;padding:11px;font:inherit;border:1px solid #d5c8d1;border-radius:8px;background:#fff;color:inherit}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+button,.btn{font:600 .95rem system-ui;padding:11px 14px;border-radius:8px;border:1px solid #7C3F62;background:#fff;color:#7C3F62;cursor:pointer}
+.main{background:#7C3F62;color:#fff;width:100%}button:disabled{opacity:.5}.wide{width:100%;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0}.row b{text-align:right}
+.net{text-align:center;border-top:3px solid #C6A15B}.net strong{display:block;font-size:2.3rem;overflow-wrap:anywhere}
+.g{color:#1B7F46}.r{color:#B3261E}small{color:#6d6470}
+.seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1}.seg .on,nav .on{background:#7C3F62;color:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #C6A15B;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;padding:12px 2px}[hidden]{display:none!important}
+#toast{position:fixed;bottom:90px;left:16px;right:16px;background:#28232A;color:#fff;padding:12px;border-radius:8px;text-align:center}
+</style></head><body>
+<header>Amaira Collections<div style="font:.85rem system-ui">Profit &amp; Expense</div></header>
+<main>
+<section id="home">
+ <div class="seg" id="seg"><button data-p="day" class="on">Today</button><button data-p="month">This month</button><button data-p="all">All time</button></div>
+ <div id="dash"></div>
+</section>
+<section id="sales" hidden>
+ <form id="sf" class="card" novalidate>
+  <label>Product name (optional)<input name="name" maxlength="80"></label>
+  <div class="two">
+   <label>Cost per piece (₹)<input name="cost" type="number" inputmode="decimal" min="0" step="0.01"></label>
+   <label>Selling price per piece (₹)<input name="price" type="number" inputmode="decimal" min="0" step="0.01"></label>
+   <label>Quantity sold<input name="qty" type="number" inputmode="numeric" min="1" step="1"></label>
+   <label>Sale date<input name="date" type="date"></label>
+  </div>
+  <div id="preview"></div>
+  <button class="main">Add sale</button> <button type="button" class="wide cancel" hidden style="margin-top:8px">Cancel editing</button>
+ </form>
+ <h2>Sales history</h2><div id="slist"></div>
+</section>
+<section id="expenses" hidden>
+ <form id="ef" class="card" novalidate>
+  <label>Expense name<input name="name" maxlength="80" list="ex"></label>
+  <datalist id="ex"><option>Shop rent<option>Electricity<option>Transport<option>Packaging<option>Maintenance<option>Miscellaneous</datalist>
+  <div class="two"><label>Amount (₹)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01"></label>
+  <label>Date<input name="date" type="date"></label></div>
+  <button class="main">Add expense</button> <button type="button" class="wide cancel" hidden style="margin-top:8px">Cancel editing</button>
+ </form>
+ <h2>Expenses</h2><div id="elist"></div>
+</section>
+<section id="backup" hidden>
+ <div class="card">Your records are saved on this device, in this browser only. They do not sync to other phones or computers. Clearing Chrome's site data deletes them, so download a backup every week.</div>
+ <button class="wide main" id="bk">Download backup (JSON)</button>
+ <label class="btn wide" style="text-align:center">Restore from backup<input id="rs" type="file" accept=".json,application/json"></label>
+ <button class="wide" id="cs">Export sales (CSV)</button><button class="wide" id="ce">Export expenses (CSV)</button>
+</section>
+</main>
+<nav id="nav"><button data-t="home" class="on">Dashboard</button><button data-t="sales">Sales</button><button data-t="expenses">Expenses</button><button data-t="backup">Backup</button></nav>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+let db, data={sales:[],expenses:[]}, period='day', busy=false, timer;
+const money=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(p/100);
+const paise=v=>Math.round(Number(v)*100);
+const pct=(a,b)=>b?(a/b*100).toFixed(1)+'%':'—';
+const today=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
+const nice=d=>d.split('-').reverse().join('/');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cls=n=>n<0?'r':n>0?'g':'';
+const row=(k,v,c='')=>`<div class="row"><span>${k}</span><b class="${c}">${v}</b></div>`;
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,3500)}
+function calc(s){const cost=paise(s.cost)*s.qty, sales=paise(s.price)*s.qty;return{cost,sales,profit:sales-cost,unit:paise(s.price)-paise(s.cost)}}
+
+const open=()=>new Promise((ok,no)=>{const q=indexedDB.open('amaira-collections',1);
+ q.onupgradeneeded=()=>['sales','expenses'].forEach(n=>{if(!q.result.objectStoreNames.contains(n))q.result.createObjectStore(n,{keyPath:'id'})});
+ q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const write=(stores,fn)=>new Promise((ok,no)=>{const t=db.transaction(stores,'readwrite');fn(n=>t.objectStore(n));t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
+const read=n=>new Promise((ok,no)=>{const q=db.transaction(n).objectStore(n).getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+async function load(){for(const n of ['sales','expenses'])data[n]=(await read(n)).sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);render()}
+
+const num=(v,min)=>String(v).trim()!==''&&Number.isFinite(+v)&&+v>=min&&+v<=1e8;
+const okDate=d=>/^\d{4}-\d\d-\d\d$/.test(d);
+function check(type,r){
+ if(!okDate(r.date))return 'Choose a date.';
+ if(type==='sales'){
+  if(!num(r.cost,0))return 'Enter a cost price of ₹0 or more.';
+  if(!num(r.price,0))return 'Enter a selling price of ₹0 or more.';
+  if(!num(r.qty,1)||!Number.isInteger(+r.qty)||+r.qty>100000)return 'Quantity must be a whole number from 1 to 1,00,000.';
+ }else{
+  if(!String(r.name||'').trim())return 'Enter the expense name.';
+  if(!num(r.amount,0.01))return 'Enter an amount above ₹0.';
+ }return ''}
+function clean(type,r){const o={id:String(r.id),created:+r.created||Date.now(),name:String(r.name||'').trim().slice(0,80),date:r.date};
+ for(const k of type==='sales'?['cost','price','qty']:['amount'])o[k]=+r[k];return o}
+
+function render(){
+ const inP=r=>period==='all'||r.date.startsWith(period==='day'?today():today().slice(0,7));
+ let sales=0,cost=0,exp=0;
+ data.sales.filter(inP).forEach(s=>{const c=calc(s);sales+=c.sales;cost+=c.cost});
+ data.expenses.filter(inP).forEach(e=>exp+=paise(e.amount));
+ const gross=sales-cost,net=gross-exp;
+ $('#dash').innerHTML=`<div class="card net">${net<0?'Net loss':'Net profit'}<strong class="${cls(net)}">${money(net)}</strong>Net profit margin: ${pct(net,sales)}</div><div class="card">${row('Total sales',money(sales))}${row('Total product cost',money(cost))}${row('Gross profit',money(gross),cls(gross))}${row('Total expenses',money(exp))}${row('Net profit',money(net),cls(net))}</div>`;
+ const acts=(t,id)=>`<button data-edit="${t}" data-id="${esc(id)}">Edit</button> <button data-del="${t}" data-id="${esc(id)}">Delete</button>`;
+ $('#slist').innerHTML=data.sales.map(s=>{const c=calc(s);return `<div class="card">${row(`<b>${esc(s.name||'Unnamed product')}</b><br><small>${nice(s.date)}, qty ${s.qty}</small>`,money(c.profit),cls(c.profit))}<small>Cost ${money(paise(s.cost))}, selling ${money(paise(s.price))} per piece<br>Margin ${pct(c.profit,c.sales)}, markup ${pct(c.profit,c.cost)}</small><br><br>${acts('sales',s.id)}</div>`}).join('')||'<div class="card">No sales yet. Add your first sale above.</div>';
+ $('#elist').innerHTML=data.expenses.map(e=>`<div class="card">${row(`<b>${esc(e.name)}</b><br><small>${nice(e.date)}</small>`,money(paise(e.amount)))}${acts('expenses',e.id)}</div>`).join('')||'<div class="card">No expenses yet. Add one above.</div>';
+}
+function preview(){const s=Object.fromEntries(new FormData($('#sf')));
+ if(!num(s.cost,0)||!num(s.price,0)){$('#preview').innerHTML='';return}
+ const c=calc({...s,qty:num(s.qty,1)?+s.qty:0});
+ $('#preview').innerHTML=row('Profit per piece',money(c.unit),cls(c.unit))+row('Total cost',money(c.cost))+row('Total selling amount',money(c.sales))+row('Total profit',money(c.profit),cls(c.profit))+row('Profit margin',pct(c.unit,paise(s.price)))+row('Markup',pct(c.unit,paise(s.cost)))}
+function reset(f){f.reset();delete f.dataset.id;delete f.dataset.created;f.date.value=today();f.querySelector('.main').textContent=f.id==='sf'?'Add sale':'Add expense';f.querySelector('.cancel').hidden=true;if(f.id==='sf')preview()}
+// form.elements avoids clashing with form.name
+const field=(f,k)=>f.elements.namedItem(k);
+for(const [f,type] of [[$('#sf'),'sales'],[$('#ef'),'expenses']]){
+ f.onsubmit=async e=>{e.preventDefault();if(busy)return;const r=Object.fromEntries(new FormData(f)),err=check(type,r);if(err)return toast(err);
+  busy=true;const b=f.querySelector('.main');b.disabled=true;
+  try{const edit=f.dataset.id;r.id=edit||Date.now().toString(36)+Math.random().toString(36).slice(2,9);r.created=f.dataset.created;
+   await write([type],s=>s(type).put(clean(type,r)));reset(f);await load();toast(edit?'Changes saved':'Saved')}
+  catch(x){toast('Could not save. Check phone storage and try again.')}finally{busy=false;b.disabled=false}};
+ f.querySelector('.cancel').onclick=()=>reset(f);
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.p){period=d.p;all('#seg button').forEach(x=>x.classList.toggle('on',x===b));render()}
+ if(d.t){all('section').forEach(s=>s.hidden=s.id!==d.t);all('nav button').forEach(x=>x.classList.toggle('on',x===b));render();scrollTo(0,0)}
+ if(d.edit){const r=data[d.edit].find(x=>x.id===d.id),f=$(d.edit==='sales'?'#sf':'#ef');reset(f);
+  for(const k in r)if(field(f,k))field(f,k).value=r[k];f.dataset.id=r.id;f.dataset.created=r.created;
+  f.querySelector('.main').textContent='Save changes';f.querySelector('.cancel').hidden=false;if(d.edit==='sales')preview();f.scrollIntoView()}
+ if(d.del&&confirm('Delete this record? This cannot be undone.')){try{await write([d.del],s=>s(d.del).delete(d.id));
+  const f=$(d.del==='sales'?'#sf':'#ef');if(f.dataset.id===d.id)reset(f);await load();toast('Deleted')}catch(x){toast('Could not delete. Try again.')}}
+});
+$('#sf').oninput=preview;
+function save(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('#bk').onclick=()=>save(`amaira-backup-${today()}.json`,JSON.stringify({app:'amaira',version:1,...data}),'application/json');
+const cell=v=>{v=String(v);if(typeof v==='string'&&/^[=+@\t\r]|^-(?!\d)/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+const csv=(n,rows)=>save(`${n}-${today()}.csv`,'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv');
+$('#cs').onclick=()=>csv('amaira-sales',[['Date','Product','Quantity','Cost per piece','Selling price','Total cost','Total sales','Total profit','Margin','Markup'],...data.sales.map(s=>{const c=calc(s);return[s.date,s.name,s.qty,s.cost,s.price,c.cost/100,c.sales/100,c.profit/100,pct(c.profit,c.sales),pct(c.profit,c.cost)]})]);
+$('#ce').onclick=()=>csv('amaira-expenses',[['Date','Expense','Amount'],...data.expenses.map(e=>[e.date,e.name,e.amount])]);
+$('#rs').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{const j=JSON.parse(await file.text());if(j.app!=='amaira')throw 0;
+  for(const t of ['sales','expenses'])if(!Array.isArray(j[t])||j[t].some(r=>!r||!r.id||check(t,r)))throw 0;
+  if(!confirm(`Restore ${j.sales.length} sales and ${j.expenses.length} expenses? Records not in the backup are kept. Matching records are replaced with the backup copy.`))return;
+  await write(['sales','expenses'],s=>['sales','expenses'].forEach(t=>j[t].forEach(r=>s(t).put(clean(t,r)))));
+  await load();toast('Backup restored')}catch(x){toast('Restore failed. Choose an Amaira backup file. Nothing was changed.')}};
+reset($('#sf'));reset($('#ef'));
+open().then(d=>{db=d;db.onversionchange=()=>db.close();return load()}).catch(()=>{toast('Storage is unavailable. Open in normal Chrome, not Incognito.');all('.main').forEach(b=>b.disabled=true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db)load()});
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');
+</script></body></html>
