@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7c3f62">
+<title>Amaira Profit & Expense</title>
+<style>
+:root{--ink:#28232a;--muted:#77717a;--bg:#f7f3f6;--card:#fff;--brand:#7c3f62;--brand2:#a65f82;--line:#eee6eb;--green:#18794e;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#67324f,#9c5b7c);color:white;padding:22px 18px 18px}
+header h1{font-size:21px;margin:0 0 4px}header p{margin:0;opacity:.85;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px 14px 90px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 14px}
+.tabs button{border:1px solid var(--line);background:white;border-radius:12px;padding:11px 4px;font-weight:650;color:var(--muted);font-size:12px}
+.tabs button.active{background:var(--brand);border-color:var(--brand);color:white}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px #39203308}
+.card h2{font-size:16px;margin:0 0 13px}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.metric{padding:13px;border-radius:13px;background:#faf7f9;border:1px solid var(--line)}
+.metric span{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}.metric strong{font-size:20px;display:block;overflow-wrap:anywhere}
+.metric.good strong{color:var(--green)}.metric.bad strong{color:var(--red)}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #ddd3da;border-radius:10px;background:white;color:var(--ink);font:inherit;min-height:44px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button.primary{width:100%;border:0;border-radius:11px;background:var(--brand);color:white;font-weight:700;padding:13px;margin-top:14px;font:inherit}
+button.secondary{border:1px solid var(--line);background:white;color:var(--ink);border-radius:9px;padding:8px 11px}
+.hint{font-size:12px;color:var(--muted);margin:9px 0 0;line-height:1.45}
+.result{margin-top:12px;background:#f8f0f5;border-radius:12px;padding:12px;font-size:13px;line-height:1.7}
+.item{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.item:first-child{border-top:0}.item strong{display:block}.item small{color:var(--muted);display:block;margin-top:3px;line-height:1.4}
+.item .amount{text-align:right;white-space:nowrap;font-weight:700}.item .amount small{font-weight:400}
+.del{color:var(--red);border:0;background:none;padding:5px 0 5px 8px;font-size:12px}
+.empty{text-align:center;color:var(--muted);padding:22px 8px;font-size:13px}
+.sectionhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.sectionhead h2{margin:0}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
+@media(min-width:600px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs button{font-size:14px}}
+</style>
+</head>
+<body>
+<header><h1>Amaira Profit & Expense</h1><p>A simple daily sales and shop expense calculator</p></header>
+<main>
+<nav class="tabs">
+<button class="active" data-tab="dashboard">Summary</button>
+<button data-tab="sale">Add Sale</button>
+<button data-tab="expense">Add Expense</button>
+<button data-tab="history">History</button>
+</nav>
+
+<section id="dashboard" class="panel active">
+<div class="card"><div class="sectionhead"><h2>Business summary</h2><select id="period" style="width:auto;min-width:130px;padding:8px"><option value="all">All time</option><option value="month">This month</option></select></div>
+<div class="metrics">
+<div class="metric"><span>Total sales</span><strong id="salesTotal">₹0</strong></div>
+<div class="metric"><span>Cost of products sold</span><strong id="costTotal">₹0</strong></div>
+<div class="metric good"><span>Gross profit</span><strong id="grossTotal">₹0</strong></div>
+<div class="metric"><span>Shop expenses</span><strong id="expenseTotal">₹0</strong></div>
+<div class="metric" id="netCard"><span>Net profit</span><strong id="netTotal">₹0</strong></div>
+<div class="metric"><span>Net profit margin</span><strong id="netMargin">0%</strong></div>
+</div><p class="hint">Gross profit = sales − product cost. Net profit = gross profit − recorded expenses. Only expenses you enter are included.</p>
+</div>
+<div class="card"><h2>Latest activity</h2><div id="recent"></div></div>
+</section>
+
+<section id="sale" class="panel">
+<div class="card">
+<h2>Record a sale</h2>
+<label for="product">Product name (optional)</label><input id="product" placeholder="e.g. Jade Lawn Suit">
+<div class="row">
+<div><label for="cost">Cost price (₹)</label><input id="cost" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+<div><label for="selling">Selling price (₹)</label><input id="selling" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+</div>
+<div class="row">
+<div><label for="qty">Quantity</label><input id="qty" type="number" min="1" step="1" value="1" inputmode="numeric"></div>
+<div><label for="saleDate">Date</label><input id="saleDate" type="date"></div>
+</div>
+<div id="saleCalc" class="result">Enter cost and selling price to calculate profit.</div>
+<button class="primary" id="saveSale">Save sale</button>
+<p class="hint">Enter the cost and selling price for each item you sell. If you sell two identical pieces, set quantity to 2.</p>
+</div>
+</section>
+
+<section id="expense" class="panel">
+<div class="card">
+<h2>Record an expense</h2>
+<label for="expenseName">Expense name</label><input id="expenseName" placeholder="e.g. Shop rent, electricity, packaging">
+<div class="row">
+<div><label for="expenseAmount">Amount (₹)</label><input id="expenseAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0"></div>
+<div><label for="expenseDate">Date</label><input id="expenseDate" type="date"></div>
+</div>
+<button class="primary" id="saveExpense">Save expense</button>
+</div>
+</section>
+
+<section id="history" class="panel">
+<div class="card"><div class="sectionhead"><h2>Sales history</h2><span id="salesCount" class="hint"></span></div><div id="salesList"></div></div>
+<div class="card"><div class="sectionhead"><h2>Expense history</h2><span id="expenseCount" class="hint"></span></div><div id="expensesList"></div></div>
+<div class="card"><button class="secondary" id="exportBtn">Export data (CSV)</button> <button class="secondary" id="backupBtn">Backup data</button><p class="hint">Your records are saved in this browser on this device. Export or back up regularly. Clearing browser data can erase them.</p></div>
+</section>
+<footer> Amaira Collections · Data stays on this device </footer>
+</main>
+<script>
+(function(){
+'use strict';
+const KEY='amaira_profit_expense_v1';
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+let data={sales:[],expenses:[]};
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&Array.isArray(saved.sales)&&Array.isArray(saved.expenses))data=saved;}catch(e){}
+$('saleDate').value=today();$('expenseDate').value=today();
+const money=n=>'₹'+(Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const profitPct=(p,s)=>s>0?(p/s*100):0;
+const markupPct=(p,c)=>c>0?(p/c*100):0;
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){alert('Could not save data in this browser. Export your records and try again.');return false}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function totals(){
+ const month=$('period').value==='month',now=today().slice(0,7);
+ const sales=data.sales.filter(x=>!month||x.date.slice(0,7)===now);
+ const expenses=data.expenses.filter(x=>!month||x.date.slice(0,7)===now);
+ const revenue=sales.reduce((a,x)=>a+x.selling*x.qty,0),cost=sales.reduce((a,x)=>a+x.cost*x.qty,0);
+ const gross=revenue-cost,exp=expenses.reduce((a,x)=>a+x.amount,0),net=gross-exp;
+ return {sales,revenue,cost,gross,exp,net,margin:revenue?net/revenue*100:0};
+}
+function render(){
+ const t=totals();
+ $('salesTotal').textContent=money(t.revenue);$('costTotal').textContent=money(t.cost);
+ $('grossTotal').textContent=money(t.gross);$('expenseTotal').textContent=money(t.exp);
+ $('netTotal').textContent=money(t.net);$('netMargin').textContent=t.margin.toFixed(1)+'%';
+ $('netCard').className='metric '+(t.net>=0?'good':'bad');
+ const activity=[...data.sales.map(x=>({...x,type:'sale',time:x.created||x.date})),...data.expenses.map(x=>({...x,type:'expense',time:x.created||x.date}))].sort((a,b)=>b.time.localeCompare(a.time)).slice(0,5);
+ $('recent').innerHTML=activity.length?activity.map(x=>`<div class="item"><div><strong>${x.type==='sale'?'Sale: '+esc(x.name||'Product'):'Expense: '+esc(x.name)}</strong><small>${esc(x.date)}${x.type==='sale'?' · Qty '+x.qty:''}</small></div><div class="amount">${money(x.type==='sale'?x.selling*x.qty:x.amount)}<small>${x.type==='sale'?'Profit '+money((x.selling-x.cost)*x.qty):'Expense'}</small></div></div>`).join(''):'<div class="empty">No activity yet. Add your first sale or expense.</div>';
+ $('salesCount').textContent=data.sales.length+' entries';$('expenseCount').textContent=data.expenses.length+' entries';
+ $('salesList').innerHTML=data.sales.length?data.sales.slice().reverse().map(x=>`<div class="item"><div><strong>${esc(x.name||'Product')} × ${x.qty}</strong><small>${esc(x.date)} · Cost ${money(x.cost)} each · Sell ${money(x.selling)} each<br>Profit margin ${profitPct(x.selling-x.cost,x.selling).toFixed(1)}% · Markup ${markupPct(x.selling-x.cost,x.cost).toFixed(1)}%</small></div><div class="amount">${money(x.selling*x.qty)}<small>Profit ${money((x.selling-x.cost)*x.qty)}</small><button class="del" data-delete-sale="${x.id}">Delete</button></div></div>`).join(''):'<div class="empty">No sales recorded.</div>';
+ $('expensesList').innerHTML=data.expenses.length?data.expenses.slice().reverse().map(x=>`<div class="item"><div><strong>${esc(x.name)}</strong><small>${esc(x.date)}</small></div><div class="amount">${money(x.amount)}<button class="del" data-delete-expense="${x.id}">Delete</button></div></div>`).join(''):'<div class="empty">No expenses recorded.</div>';
+}
+function updateSaleCalc(){
+ const c=Number($('cost').value),s=Number($('selling').value),q=Math.max(1,Number($('qty').value)||1);
+ if($('cost').value===''||$('selling').value===''){ $('saleCalc').textContent='Enter cost and selling price to calculate profit.';return}
+ const p=s-c,m=profitPct(p,s),mk=markupPct(p,c);
+ $('saleCalc').innerHTML=`Profit per piece: <b>${money(p)}</b><br>Total profit for ${q}: <b>${money(p*q)}</b><br>Profit margin: <b>${m.toFixed(1)}%</b> · Markup: <b>${mk.toFixed(1)}%</b>`;
+}
+['cost','selling','qty'].forEach(id=>$(id).addEventListener('input',updateSaleCalc));
+$('saveSale').addEventListener('click',()=>{
+ const name=$('product').value.trim(),c=Number($('cost').value),s=Number($('selling').value),q=Number($('qty').value),date=$('saleDate').value;
+ if($('cost').value===''||$('selling').value===''||!Number.isFinite(c)||!Number.isFinite(s)||c<0||s<0||!Number.isInteger(q)||q<1||!date){alert('Enter valid cost, selling price, quantity and date.');return}
+ data.sales.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,cost:c,selling:s,qty:q,date,created:new Date().toISOString()});
+ if(!persist())return;
+ $('product').value='';$('cost').value='';$('selling').value='';$('qty').value='1';$('saleDate').value=today();updateSaleCalc();render();alert('Sale saved.');
+});
+$('saveExpense').addEventListener('click',()=>{
+ const name=$('expenseName').value.trim(),amount=Number($('expenseAmount').value),date=$('expenseDate').value;
+ if(!name||$('expenseAmount').value===''||!Number.isFinite(amount)||amount<=0||!date){alert('Enter expense name, a valid amount and date.');return}
+ data.expenses.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,amount,date,created:new Date().toISOString()});
+ if(!persist())return;$('expenseName').value='';$('expenseAmount').value='';$('expenseDate').value=today();render();alert('Expense saved.');
+});
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));render()}));
+$('period').addEventListener('change',render);
+document.addEventListener('click',e=>{
+ const s=e.target.dataset.deleteSale,ex=e.target.dataset.deleteExpense;
+ if(s&&confirm('Delete this sale record?')){data.sales=data.sales.filter(x=>x.id!==s);if(persist())render()}
+ if(ex&&confirm('Delete this expense record?')){data.expenses=data.expenses.filter(x=>x.id!==ex);if(persist())render()}
+});
+$('exportBtn').addEventListener('click',()=>{
+ const rows=[['Type','Name','Date','Quantity','Cost price','Selling price','Amount','Profit']];
+ data.sales.forEach(x=>rows.push(['Sale',x.name,x.date,x.qty,x.cost,x.selling,x.selling*x.qty,(x.selling-x.cost)*x.qty]));
+ data.expenses.forEach(x=>rows.push(['Expense',x.name,x.date,'','','',x.amount,'']));
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ download(new Blob([csv],{type:'text/csv'}),'amaira-records.csv');
+});
+$('backupBtn').addEventListener('click',()=>download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'amaira-backup.json'));
+function download(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+render();updateSaleCalc();
+})();
+</script>
+</body></html>
